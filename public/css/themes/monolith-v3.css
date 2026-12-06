@@ -1,0 +1,215 @@
+/*
+ * Monolith v3 theme for Mainsail (EM Racing), same look as the KlipperScreen monolith-v3 theme:
+ * palette "Vespa" (black and yellow), cards and buttons in relief with the light from the top
+ * left, corners 1.5em on buttons, Chakra Petch semi-bold italic.
+ * The temperature chart in bands is switched on by the theme entry in src/store/variables.ts
+ * (chartLanes), not by this file.
+ * Font: Chakra Petch, SIL Open Font License 1.1 (public/fonts/chakra-petch/OFL.txt).
+ */
+
+@font-face {
+    font-family: 'Chakra Petch';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('/fonts/chakra-petch/ChakraPetch-SemiBold.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'Chakra Petch';
+    font-style: italic;
+    font-weight: 600;
+    font-display: swap;
+    src: url('/fonts/chakra-petch/ChakraPetch-SemiBoldItalic.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'Chakra Petch';
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+    src: url('/fonts/chakra-petch/ChakraPetch-BoldItalic.ttf') format('truetype');
+}
+
+:root {
+    --mono-text: #fff6d6;
+    --mono-bg: #0d0d0b;
+    --mono-card: #1a1915;
+    --mono-yellow: #ffcc00;
+    --mono-honey: #f0a500;
+    --mono-light: #ffe066;
+    --mono-gold: #c99700;
+    --mono-lines: #a8a189;
+    --mono-radius: 1.5em;
+    --mono-relief: inset 0 2px rgba(255, 255, 255, 0.55), inset 0 -3px rgba(0, 0, 0, 0.4),
+        inset 0 -6px 10px rgba(0, 0, 0, 0.18), 0 0.15em 0.2em rgba(0, 0, 0, 0.6), 0 0.5em 1.1em rgba(0, 0, 0, 0.45);
+    --mono-relief-soft: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 -2px rgba(0, 0, 0, 0.35),
+        0 0.2em 0.4em rgba(0, 0, 0, 0.55), 0 0.6em 1.4em rgba(0, 0, 0, 0.35);
+    --mono-text-relief: 0 -1px rgba(255, 255, 255, 0.4), 0 1px 1px rgba(0, 0, 0, 0.75), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- font: italic everywhere, except code, console, editor and inputs ---- */
+.v-application,
+.v-application .text-h1,
+.v-application .text-h2,
+.v-application .text-h3,
+.v-application .text-h4,
+.v-application .text-h5,
+.v-application .text-h6,
+.v-application .subtitle-1,
+.v-application .subtitle-2,
+.v-application .body-1,
+.v-application .body-2,
+.v-application .caption,
+.v-application .v-btn,
+.v-application .v-toolbar__title {
+    font-family: 'Chakra Petch', 'Roboto', sans-serif !important;
+    font-weight: 600;
+    font-style: italic;
+    letter-spacing: 0.01em;
+}
+
+.v-application code,
+.v-application pre,
+.v-application input,
+.v-application textarea,
+.v-application .cm-editor,
+.v-application .console-wrapper,
+.v-application .console-wrapper * {
+    font-style: normal;
+}
+
+/* ---- background ---- */
+.v-application.theme--dark,
+.v-application.theme--dark .v-main,
+.theme--dark.v-app-bar.v-toolbar.v-sheet,
+.theme--dark.v-navigation-drawer {
+    background-color: var(--mono-bg) !important;
+}
+
+.theme--dark.v-app-bar.v-toolbar.v-sheet {
+    border-bottom: 1px solid rgba(255, 204, 0, 0.18);
+}
+
+.theme--dark.v-navigation-drawer {
+    border-right: 1px solid rgba(255, 204, 0, 0.12);
+}
+
+.v-application,
+.v-application .theme--dark.v-card,
+.v-application .theme--dark.v-list-item:not(.v-list-item--disabled) {
+    color: var(--mono-text);
+}
+
+/* ---- panels in relief: light from the top left ---- */
+.v-application .theme--dark.v-card.panel {
+    background-color: var(--mono-card) !important;
+    background-image: radial-gradient(ellipse at 15% 0%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%),
+        linear-gradient(to bottom, #211f19, #141310);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 1em !important;
+    box-shadow: var(--mono-relief-soft) !important;
+    overflow: hidden;
+}
+
+.v-application .theme--dark.v-card.panel > .v-toolbar.panel-toolbar {
+    background: linear-gradient(to bottom, rgba(255, 204, 0, 0.16), rgba(255, 204, 0, 0.04)) !important;
+    border-bottom: 1px solid rgba(255, 204, 0, 0.22);
+}
+
+.v-application .panel-toolbar .v-toolbar__title,
+.v-application .panel-toolbar .v-toolbar__title .v-icon {
+    color: var(--mono-yellow) !important;
+    text-shadow: var(--mono-text-relief);
+}
+
+/* ---- buttons in relief, corners 1.5em ---- */
+.v-application .v-btn:not(.v-btn--icon):not(.v-btn--text):not(.v-btn--plain):not(.v-btn--fab) {
+    border-radius: var(--mono-radius) !important;
+    background-image: radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
+        linear-gradient(to bottom, rgba(255, 246, 214, 0.1), rgba(0, 0, 0, 0.3));
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    box-shadow: var(--mono-relief) !important;
+    text-shadow: var(--mono-text-relief);
+    transition: box-shadow 180ms ease-out, filter 180ms ease-out;
+}
+
+.v-application .theme--dark.v-btn:not(.v-btn--icon):not(.v-btn--text):not(.v-btn--plain):not(.v-btn--fab):not(.primary):not(.error):not(.warning):not(.success):not(.info) {
+    background-color: var(--mono-card) !important;
+    color: var(--mono-text) !important;
+}
+
+/* button groups (e.g. move steps) keep the corners only at the ends */
+.v-application .v-btn-toggle > .v-btn.v-btn:not(:first-child):not(:last-child) {
+    border-radius: 0 !important;
+}
+
+.v-application .v-btn-toggle > .v-btn.v-btn:first-child {
+    border-radius: var(--mono-radius) 0 0 var(--mono-radius) !important;
+}
+
+.v-application .v-btn-toggle > .v-btn.v-btn:last-child {
+    border-radius: 0 var(--mono-radius) var(--mono-radius) 0 !important;
+}
+
+/* pressed: the shadows invert, the button sinks and lights up in yellow */
+.v-application .v-btn:not(.v-btn--icon):not(.v-btn--text):not(.v-btn--plain):not(.v-btn--fab):active,
+.v-application .v-btn.v-btn--active:not(.v-btn--icon):not(.v-btn--text):not(.v-btn--plain) {
+    background-image: linear-gradient(to bottom, rgba(255, 204, 0, 0.5), rgba(255, 204, 0, 0.3)) !important;
+    border-color: rgba(255, 204, 0, 0.7) !important;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), inset 0 -1px rgba(255, 255, 255, 0.22),
+        0 0 1em rgba(255, 204, 0, 0.45) !important;
+}
+
+/* yellow buttons (primary): dark text, like the yellow keys on the screen */
+.v-application .v-btn.primary:not(.v-btn--icon):not(.v-btn--text):not(.v-btn--outlined) {
+    color: #14120c !important;
+    text-shadow: 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.v-application .v-btn .v-icon {
+    filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.35)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+}
+
+/* ---- sidebar: active item as a yellow pill ---- */
+.theme--dark.v-navigation-drawer .v-list-item--active {
+    border-radius: var(--mono-radius) !important;
+    background: linear-gradient(to bottom, rgba(255, 204, 0, 0.32), rgba(255, 204, 0, 0.14));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.25), 0 0.2em 0.5em rgba(0, 0, 0, 0.5);
+}
+
+.theme--dark.v-navigation-drawer .v-list-item--active .v-icon,
+.theme--dark.v-navigation-drawer .v-list-item--active .v-list-item__title {
+    color: var(--mono-yellow) !important;
+}
+
+/* ---- progress, sliders, chips ---- */
+.v-application .v-progress-linear,
+.v-application .v-progress-linear__background {
+    border-radius: 1em;
+}
+
+.v-application .v-slider__thumb {
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.55), 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.v-application .theme--dark.v-chip:not(.v-chip--active) {
+    background: var(--mono-card);
+    box-shadow: var(--mono-relief-soft);
+}
+
+/* ---- tables and dividers ---- */
+.v-application .theme--dark.v-data-table,
+.v-application .theme--dark.v-data-table > .v-data-table__wrapper > table > thead > tr > th {
+    background-color: transparent !important;
+}
+
+.v-application .theme--dark.v-divider {
+    border-color: rgba(168, 161, 137, 0.22) !important;
+}
+
+/* ---- temperature chart: values in relief ---- */
+.v-application .panel .echarts text {
+    font-family: 'Chakra Petch', 'Roboto', sans-serif !important;
+    font-style: italic;
+}

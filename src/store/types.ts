@@ -67,6 +67,13 @@ export interface Theme {
         light: boolean
     }
     css?: boolean
+    /** temperature chart with one band per sensor, each with its own scale */
+    chartLanes?: boolean
+    /** default chart colors: by sensor name (a word of the name starting with the key) and in order for the others */
+    chartColors?: {
+        named?: Record<string, string>
+        palette?: string[]
+    }
 }
 
 export interface KlipperRepos {

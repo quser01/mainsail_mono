@@ -1,7 +1,7 @@
 import Vue from 'vue'
 import { ActionTree } from 'vuex'
 import { RootState } from '@/store/types'
-import { datasetInterval, datasetTypes } from '@/store/variables'
+import { datasetInterval, datasetTypes, themes } from '@/store/variables'
 import { PrinterTempHistoryState, PrinterTempHistoryStateSourceEntry } from '@/store/printer/tempHistory/types'
 import {
     buildDatasets,
@@ -77,7 +77,9 @@ export const actions: ActionTree<PrinterTempHistoryState, RootState> = {
         }
 
         commit('setSource', buildSource(datasets, maxHistory, new Date()))
-        commit('setSeries', buildSeries(Object.keys(datasets), storedColor))
+        const themeName: string = rootGetters['gui/getThemeName']
+        const themeColors = themes.find((theme) => theme.name === themeName)?.chartColors
+        commit('setSeries', buildSeries(Object.keys(datasets), storedColor, themeColors))
 
         const updateSourceInterval = setInterval(() => dispatch('updateSource'), datasetInterval)
         commit('setUpdateSourceInterval', updateSourceInterval)

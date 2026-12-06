@@ -14,6 +14,7 @@ import type {
     PrinterTempHistoryStateSourceEntry,
 } from '@/store/printer/tempHistory/types'
 import type { TemperatureStore, TemperatureStoreEntry } from '@/types/moonraker/ServerRPC'
+import { namedSensorColor } from '@/plugins/tempChartLanes'
 
 /*
  * Constants
@@ -151,15 +152,24 @@ const randomColor = (): string =>
         .padStart(6, '0')
 
 /** Returns the default colors of new objects: fixed colors first, random colors when they are used up */
-const createColorPicker = () => {
+const createColorPicker = (themeColors: ThemeChartColors = {}) => {
     let index = 0
+    const palette = themeColors.palette?.length ? themeColors.palette : colorArray
 
     return (name: string): string => {
+        const named = namedSensorColor(name, themeColors.named)
+        if (named) return named
         if (name.endsWith(' chamber')) return colorChamber
         if (name === 'heater_bed') return colorHeaterBed
 
-        return colorArray[index++] ?? randomColor()
+        return palette[index++] ?? randomColor()
     }
+}
+
+/** Default chart colors of a theme: by name (see namedSensorColor) and in order for the others */
+export interface ThemeChartColors {
+    named?: Record<string, string>
+    palette?: string[]
 }
 
 const createLineStyle = (color: string): PrinterTempHistoryStateLineStyle => ({
@@ -230,10 +240,11 @@ const createSubSerie = (
  */
 export const buildSeries = (
     datasetKeys: string[],
-    storedColor: (name: string) => string | null
+    storedColor: (name: string) => string | null,
+    themeColors: ThemeChartColors = {}
 ): PrinterTempHistoryStateSerie[] => {
     const series: PrinterTempHistoryStateSerie[] = []
-    const defaultColor = createColorPicker()
+    const defaultColor = createColorPicker(themeColors)
     const temperatureSuffix = datasetKey('', 'temperature')
     const names = datasetKeys
         .filter((key) => key.endsWith(temperatureSuffix))

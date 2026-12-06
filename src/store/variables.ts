@@ -207,6 +207,18 @@ export const themes: Theme[] = [
         colorPrimary: '#234D7A',
         logo: { show: true, light: false },
     },
+    {
+        name: 'monolith-v3',
+        displayName: 'Monolith v3 (EM Racing)',
+        colorLogo: '#FFCC00',
+        colorPrimary: '#FFCC00',
+        css: true,
+        chartLanes: true,
+        chartColors: {
+            named: { extruder: '#FF6B4A', heater_bed: '#4DABF7', mcu: '#CC5DE8', ebb: '#FFD43B', beacon: '#51CF66' },
+            palette: ['#66D9E8', '#A9E34B', '#F783AC', '#FFC078', '#748FFC', '#FF8787', '#20C997'],
+        },
+    },
 ]
 
 /*

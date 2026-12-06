@@ -2,8 +2,8 @@
     <e-chart
         ref="tempchart"
         v-observe-visibility="visibilityChanged"
-        :option="chartOptions"
-        :init-options="{ renderer: 'svg' }"
+        :option="activeOptions"
+        :init-options="initOptions"
         :autoresize="true"
         :style="tempchartStyle"
         class="w-100"
@@ -21,8 +21,18 @@ import type { ECharts } from 'echarts/core'
 import type { ECBasicOption, TopLevelFormatterParams, TooltipPositionCallback } from 'echarts/types/dist/shared.d'
 import type { EChartRef } from '@/types/echarts'
 import { mdiClock } from '@mdi/js'
-import { datasetTypesInPercents } from '@/store/variables'
+import { datasetTypesInPercents, themes } from '@/store/variables'
+import type { Theme } from '@/store/types'
 import ThemeMixin from '../mixins/theme'
+import {
+    laneGrid,
+    laneLabel,
+    laneScale,
+    laneSmoothed,
+    LANE_MIN_HEIGHT,
+    LANE_TWO_COLUMNS_FROM,
+    smooth,
+} from '@/plugins/tempChartLanes'
 
 interface TempChartTooltipPosition {
     top: number
@@ -36,6 +46,146 @@ export default class TempChart extends Mixins(BaseMixin, ThemeMixin) {
 
     hoverChart = false
     isVisible = true
+    /**
+     * One object for the whole life of the chart: vue-echarts disposes and creates the chart again
+     * whenever init-options changes, and an inline object is a new one at every render (in lanes
+     * mode the component renders every second).
+     */
+    readonly initOptions = { renderer: 'svg' }
+    /** lanes mode: the source drawn in the chart (not updated while the chart is hovered or hidden) */
+    laneSource: PrinterTempHistoryStateSourceEntry[] = []
+    laneWidth = 0
+    laneResizeObserver: ResizeObserver | null = null
+
+    get activeOptions(): ECBasicOption {
+        return this.lanesMode ? this.laneOptions : this.chartOptions
+    }
+
+    /** One band per sensor, each with its own scale (theme option `chartLanes`) */
+    get lanesMode(): boolean {
+        return this.theme.chartLanes === true
+    }
+
+    /** Objects shown as bands: the visible `-temperature` series, in the order of the series */
+    get laneObjects(): { name: string; color: string; hasTarget: boolean }[] {
+        const selected = this.selectedLegends ?? {}
+
+        return this.series
+            .filter((serie) => serie.name.endsWith('-temperature') && selected[serie.name] !== false)
+            .map((serie) => {
+                const name = serie.name.slice(0, serie.name.lastIndexOf('-'))
+
+                return {
+                    name,
+                    color: serie.lineStyle.color,
+                    hasTarget: this.series.some((s) => s.name === `${name}-target`),
+                }
+            })
+    }
+
+    get laneOptions(): ECBasicOption {
+        const objects = this.laneObjects
+        const source = this.laneSource
+        const boxes = laneGrid(objects.length, this.laneWidth || 600, this.chartHeight, { gap: 12 })
+        const rows = objects.length >= LANE_TWO_COLUMNS_FROM ? Math.ceil(objects.length / 2) : objects.length
+        const dates = source.map((entry) => entry.date.getTime())
+        const last = dates.length ? dates[dates.length - 1] : Date.now()
+        const first = dates.length ? dates[0] : last - this.maxHistory * 1000
+        const values = (name: string, type: string): (number | null)[] =>
+            source.map((entry) => {
+                const value = entry[`${name}-${type}`]
+
+                return typeof value === 'number' ? value : null
+            })
+
+        const grid: Record<string, unknown>[] = []
+        const xAxis: Record<string, unknown>[] = []
+        const yAxis: Record<string, unknown>[] = []
+        const series: Record<string, unknown>[] = []
+
+        objects.forEach((object, index) => {
+            const raw = values(object.name, 'temperature')
+            const temps = laneSmoothed(object.name) ? smooth(raw) : raw
+            const targets = object.hasTarget ? values(object.name, 'target') : []
+            const target = [...targets].reverse().find((value) => value !== null) ?? null
+            const showTarget = target !== null && target > 0
+            const [low, high] = laneScale(temps, showTarget ? target : null)
+            const current = [...raw].reverse().find((value) => value !== null) ?? null
+            const lastRow = index % rows === rows - 1 || index === objects.length - 1
+
+            let name = `${laneLabel(object.name)}  ${current !== null ? current.toFixed(1) + '°' : '--'}`
+            if (showTarget) name += ` / ${Math.round(target)}°`
+
+            grid.push({ ...boxes[index] })
+            xAxis.push({
+                type: 'time',
+                gridIndex: index,
+                min: first,
+                max: last,
+                splitNumber: 4,
+                axisTick: { show: false },
+                axisLine: { lineStyle: { color: this.fgColorFaint } },
+                splitLine: { show: false },
+                axisLabel: { show: lastRow, color: this.fgColorLow, formatter: this.timeFormat, hideOverlap: true },
+            })
+            yAxis.push({
+                type: 'value',
+                gridIndex: index,
+                min: low,
+                max: high,
+                interval: high - low,
+                name,
+                nameLocation: 'end',
+                nameGap: -14,
+                nameTextStyle: { color: object.color, align: 'left', padding: [0, 0, 0, 6], fontWeight: 'bold' },
+                splitLine: { show: true, lineStyle: { color: this.fgColorFaint } },
+                axisLine: { show: false },
+                axisLabel: {
+                    color: this.fgColorMid,
+                    fontSize: 10,
+                    margin: 4,
+                    formatter: (value: number) => Math.round(value).toString(),
+                },
+            })
+            series.push({
+                id: `${object.name}-temperature`,
+                name: `${object.name}-temperature`,
+                type: 'line',
+                xAxisIndex: index,
+                yAxisIndex: index,
+                showSymbol: false,
+                animation: false,
+                silent: true,
+                lineStyle: { color: object.color, width: 2 },
+                itemStyle: { color: object.color },
+                areaStyle: { color: object.color, opacity: 0.12 },
+                data: dates.map((date, i) => [date, temps[i]]),
+            })
+            if (showTarget)
+                series.push({
+                    id: `${object.name}-target`,
+                    name: `${object.name}-target`,
+                    type: 'line',
+                    xAxisIndex: index,
+                    yAxisIndex: index,
+                    showSymbol: false,
+                    animation: false,
+                    silent: true,
+                    lineStyle: { color: object.color, width: 1, type: 'dashed', opacity: 0.7 },
+                    data: dates.map((date, i) => [date, targets[i]]),
+                })
+        })
+
+        return {
+            renderer: 'svg',
+            animation: false,
+            tooltip: { show: false },
+            grid,
+            xAxis,
+            yAxis,
+            series,
+        }
+    }
 
     get chartOptions(): ECBasicOption {
         return {
@@ -203,7 +353,11 @@ export default class TempChart extends Mixins(BaseMixin, ThemeMixin) {
         ]
     }
 
-    get chart(): ECharts | null {
+    /**
+     * Method, not a getter: a getter is cached by Vue and $refs are not reactive, so if the chart
+     * component were ever created again a getter would keep returning the old chart.
+     */
+    getChart(): ECharts | null {
         return this.tempchart?.chart ?? null
     }
 
@@ -243,9 +397,19 @@ export default class TempChart extends Mixins(BaseMixin, ThemeMixin) {
         return this.$store.state.gui.uiSettings.tempchartHeight ?? 250
     }
 
+    /** lanes mode: at least LANE_MIN_HEIGHT pixels per band, so the scale values don't overlap */
+    get chartHeight() {
+        if (!this.lanesMode) return this.tempchartHeight
+
+        const count = this.laneObjects.length
+        const rows = count >= LANE_TWO_COLUMNS_FROM ? Math.ceil(count / 2) : count
+
+        return Math.max(this.tempchartHeight, rows * LANE_MIN_HEIGHT + 40)
+    }
+
     get tempchartStyle() {
         return {
-            height: this.tempchartHeight + 'px',
+            height: this.chartHeight + 'px',
         }
     }
 
@@ -259,10 +423,48 @@ export default class TempChart extends Mixins(BaseMixin, ThemeMixin) {
         return 15
     }
 
+    mounted() {
+        this.laneSource = this.source
+
+        // lanes mode needs the width in pixels to place the bands
+        const el = this.$el
+        if (!(el instanceof Element)) return
+
+        this.laneWidth = el.clientWidth
+        if (typeof ResizeObserver === 'undefined') return
+
+        this.laneResizeObserver = new ResizeObserver(() => {
+            this.laneWidth = el.clientWidth
+        })
+        this.laneResizeObserver.observe(el)
+    }
+
+    @Watch('lanesMode')
+    lanesModeChanged() {
+        this.laneSource = this.source
+    }
+
+    /**
+     * vue-echarts applies a new option object with notMerge, which empties the dataset (the
+     * options carry an empty source, the data is set apart in sourceChanged). Without this, the
+     * chart stays empty until the next update, or for good if a new option object comes after
+     * every update (e.g. back from the bands, or when Moonraker sends the heaters list again).
+     */
+    @Watch('activeOptions')
+    activeOptionsChanged() {
+        if (this.lanesMode) return
+
+        // after vue-echarts has applied the new options
+        this.$nextTick(() => {
+            if (!this.lanesMode) this.getChart()?.setOption({ dataset: { source: this.source } })
+        })
+    }
+
     beforeDestroy() {
+        this.laneResizeObserver?.disconnect()
         if (typeof window === 'undefined') return
 
-        this.chart?.dispose()
+        this.getChart()?.dispose()
     }
 
     visibilityChanged(isVisible: boolean) {
@@ -359,21 +561,28 @@ export default class TempChart extends Mixins(BaseMixin, ThemeMixin) {
 
     @Watch('selectedLegends')
     selectedLegendsChanged(newVal: Record<string, boolean>) {
-        if (this.chart?.isDisposed() === true) return
+        if (this.getChart()?.isDisposed() === true || this.lanesMode) return
 
-        this.chart?.setOption({ legend: { selected: newVal } })
+        this.getChart()?.setOption({ legend: { selected: newVal } })
+    }
+
+    /** a theme can set the default colors of the series: rebuild them when those colors change */
+    @Watch('themeName')
+    themeNameChanged(newVal: string, oldVal: string) {
+        const colors = (name: string) => JSON.stringify(themes.find((t: Theme) => t.name === name)?.chartColors ?? {})
+        if (colors(newVal) === colors(oldVal)) return
+
+        this.$store.dispatch('printer/tempHistory/init')
     }
 
     @Watch('source')
     sourceChanged(newVal: PrinterTempHistoryStateSourceEntry[]) {
-        // break if the chart isn't initialized or not visible or is hovered
-        if (!this.chart || !this.isVisible || this.hoverChart) return
+        // break if the chart isn't initialized or not visible, or is hovered (the tooltip is
+        // read there; the bands have no tooltip, so they keep moving)
+        if (!this.getChart() || !this.isVisible || (this.hoverChart && !this.lanesMode)) return
 
-        this.chart?.setOption({
-            dataset: {
-                source: newVal,
-            },
-        })
+        if (this.lanesMode) this.laneSource = newVal
+        else this.getChart()?.setOption({ dataset: { source: newVal } })
 
         const limitDate = new Date(Date.now() - this.maxHistory * 1000)
         const newSource = newVal.filter((entry: PrinterTempHistoryStateSourceEntry) => {
